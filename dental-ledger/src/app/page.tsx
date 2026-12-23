@@ -866,7 +866,7 @@ export default function DentalLedgerApp() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Procedure:</span>
-                  <span className="font-medium text-right max-w-[180px]">{receiptData.treatment}</span>
+                  <span className="font-medium text-right max-w-45">{receiptData.treatment}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Method:</span>
