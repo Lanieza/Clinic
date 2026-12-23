@@ -337,7 +337,7 @@ export default function DentalLedgerApp() {
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
               placeholder="godinez@clinic.com"
-              className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-black-200"
+              className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-black-200"
             />
           </div>
 
@@ -349,7 +349,7 @@ export default function DentalLedgerApp() {
               value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-black-200"
+              className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-black-200"
             />
           </div>
 
