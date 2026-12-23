@@ -5,8 +5,12 @@ import { supabase } from '../../src/lib/supabase';
 import html2canvas from 'html2canvas';
 import {
   Plus, Search, Receipt, Copy, CheckCircle2, AlertCircle,
-  Download, Ban, Phone, MessageCircle, ShieldCheck, FileSpreadsheet, Pencil
+  Download, Ban, Phone, MessageCircle, ShieldCheck, FileSpreadsheet,
+  Pencil, Trash2, Lock, LogOut
 } from 'lucide-react';
+
+// Set Dr. Godinez's admin email here so only his account sees the Delete button
+const ADMIN_EMAIL = 'laniezalopez16@gmail.com';
 
 interface Payment {
   id: string;
@@ -30,6 +34,15 @@ interface Patient {
 }
 
 export default function DentalLedgerApp() {
+  // Auth State
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  // App State
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -72,6 +85,38 @@ export default function DentalLedgerApp() {
   const [voidTarget, setVoidTarget] = useState<Payment | null>(null);
   const [voidReason, setVoidReason] = useState('');
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUserEmail(session?.user?.email ?? null);
+      setAuthChecking(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user?.email ?? null);
+    });
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoggingIn(true);
+    setLoginError('');
+    const { error } = await supabase.auth.signInWithPassword({
+      email: loginEmail.trim(),
+      password: loginPassword,
+    });
+    if (error) {
+      setLoginError('Invalid email or password. Please try again.');
+    }
+    setLoggingIn(false);
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setPatients([]);
+  };
+
   const fetchPatients = async () => {
     setLoading(true);
     const { data, error } = await supabase
@@ -86,8 +131,12 @@ export default function DentalLedgerApp() {
   };
 
   useEffect(() => {
-    fetchPatients();
-  }, []);
+    if (userEmail) {
+      fetchPatients();
+    }
+  }, [userEmail]);
+
+  const isAdmin = userEmail?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
   const getValidPaid = (p: Patient) =>
     (p.payments || [])
@@ -96,7 +145,6 @@ export default function DentalLedgerApp() {
 
   const getBalance = (p: Patient) => Number(p.total_fee) - getValidPaid(p);
 
-  // Totals for Dashboard
   const totalCollectible = patients.reduce((sum, p) => sum + Math.max(0, getBalance(p)), 0);
   const totalCollected = patients.reduce((sum, p) => sum + getValidPaid(p), 0);
 
@@ -156,6 +204,18 @@ export default function DentalLedgerApp() {
       fetchPatients();
     } else {
       alert('Error updating patient: ' + error.message);
+    }
+  };
+
+  const handleDeletePatient = async (p: Patient) => {
+    if (!isAdmin) return;
+    if (!confirm(`Delete patient account for ${p.full_name}? This cannot be undone.`)) return;
+
+    const { error } = await supabase.from('patients').delete().eq('id', p.id);
+    if (!error) {
+      fetchPatients();
+    } else {
+      alert('Cannot delete patient with existing payment history. Void payments first if needed.');
     }
   };
 
@@ -245,6 +305,66 @@ export default function DentalLedgerApp() {
     a.click();
   };
 
+  // 1. Loading Session Check
+  if (authChecking) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500">Checking clinic access...</div>;
+  }
+
+  // 2. Private Login Screen (Blocks unauthorized public access)
+  if (!userEmail) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <form onSubmit={handleLogin} className="bg-white max-w-sm w-full rounded-2xl shadow-xl border border-slate-200 p-7 space-y-5">
+          <div className="text-center space-y-1">
+            <div className="w-12 h-12 bg-teal-100 text-teal-700 rounded-full flex items-center justify-center mx-auto mb-2">
+              <Lock className="w-6 h-6" />
+            </div>
+            <h1 className="text-xl font-extrabold text-slate-900">Godinez Dental Clinic</h1>
+            <p className="text-xs text-slate-500">Authorized Clinic Staff & Doctor Login Only</p>
+          </div>
+
+          {loginError && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-lg">
+              {loginError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Clinic Email</label>
+            <input
+              type="email"
+              required
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="godinez@clinic.com"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+            <input
+              type="password"
+              required
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loggingIn}
+            className="w-full py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl shadow transition disabled:opacity-50"
+          >
+            {loggingIn ? 'Signing in...' : 'Access Clinic Ledger'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   const filteredPatients = patients.filter(
     (p) =>
       p.full_name.toLowerCase().includes(search.toLowerCase()) ||
@@ -260,9 +380,11 @@ export default function DentalLedgerApp() {
             <ShieldCheck className="w-6 h-6 text-teal-200" />
             Godinez Dental Clinic — Balance & Receipt Ledger
           </h1>
-          <p className="text-xs text-teal-100">Tamper-Proof Patient Accounts & Digital Receipts</p>
+          <p className="text-xs text-teal-100">
+            Logged in as: <strong>{isAdmin ? 'Dr. Godinez (Admin)' : 'Clinic Secretary'}</strong>
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={exportCSV}
             className="bg-teal-800 hover:bg-teal-900 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
@@ -274,6 +396,13 @@ export default function DentalLedgerApp() {
             className="bg-white text-teal-800 hover:bg-teal-50 text-sm font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow transition"
           >
             <Plus className="w-4 h-4" /> New Patient Account
+          </button>
+          <button
+            onClick={handleLogout}
+            className="bg-teal-900/60 hover:bg-teal-900 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
+            title="Sign out"
+          >
+            <LogOut className="w-4 h-4" /> Sign Out
           </button>
         </div>
       </header>
@@ -328,7 +457,7 @@ export default function DentalLedgerApp() {
         ) : filteredPatients.length === 0 ? (
           <div className="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center">
             <p className="text-slate-600 font-medium">No patient records found yet.</p>
-            <p className="text-sm text-slate-400 mt-1">Click &ldquo;New Patient Account&rdquo; above to add sample patients for your demo.</p>
+            <p className="text-sm text-slate-400 mt-1">Click &ldquo;New Patient Account&rdquo; above to add patient records.</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -385,10 +514,20 @@ export default function DentalLedgerApp() {
                         <button
                           onClick={() => openEditModal(p)}
                           className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
-                          title="Edit patient details or total fee"
                         >
                           <Pencil className="w-3.5 h-3.5" /> Edit
                         </button>
+
+                        {/* ONLY visible when Dr. Godinez is logged in */}
+                        {isAdmin && (p.payments || []).length === 0 && (
+                          <button
+                            onClick={() => handleDeletePatient(p)}
+                            className="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
+                            title="Admin Only: Delete unused account"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Delete
+                          </button>
+                        )}
 
                         {balance > 0 && (
                           <button
@@ -406,6 +545,7 @@ export default function DentalLedgerApp() {
                             )}
                           </button>
                         )}
+
                         <button
                           onClick={() => setSelectedPatient(p)}
                           className="bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition"
@@ -450,7 +590,6 @@ export default function DentalLedgerApp() {
                               <button
                                 onClick={() => setVoidTarget(pay)}
                                 className="text-slate-400 hover:text-rose-600 flex items-center gap-1"
-                                title="Void transaction with audit reason"
                               >
                                 <Ban className="w-3.5 h-3.5" /> Void
                               </button>
@@ -598,9 +737,6 @@ export default function DentalLedgerApp() {
                 onChange={(e) => setEditFee(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
-                Updating total fee automatically recalculates remaining balance without altering past receipts.
-              </p>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
