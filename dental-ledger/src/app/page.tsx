@@ -5,7 +5,7 @@ import { supabase } from '../../src/lib/supabase';
 import html2canvas from 'html2canvas';
 import {
   Plus, Search, Receipt, Copy, CheckCircle2, AlertCircle,
-  Download, Ban, Phone, MessageCircle, ShieldCheck, FileSpreadsheet
+  Download, Ban, Phone, MessageCircle, ShieldCheck, FileSpreadsheet, Pencil
 } from 'lucide-react';
 
 interface Payment {
@@ -42,6 +42,14 @@ export default function DentalLedgerApp() {
   const [newMessenger, setNewMessenger] = useState('');
   const [newTreatment, setNewTreatment] = useState('');
   const [newFee, setNewFee] = useState('');
+
+  // Edit Patient Modal State
+  const [editTarget, setEditTarget] = useState<Patient | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editMessenger, setEditMessenger] = useState('');
+  const [editTreatment, setEditTreatment] = useState('');
+  const [editFee, setEditFee] = useState('');
 
   // Log Payment Modal State
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
@@ -119,6 +127,38 @@ export default function DentalLedgerApp() {
     }
   };
 
+  const openEditModal = (p: Patient) => {
+    setEditTarget(p);
+    setEditName(p.full_name);
+    setEditPhone(p.phone_number || '');
+    setEditMessenger(p.messenger_link || '');
+    setEditTreatment(p.treatment_note);
+    setEditFee(String(p.total_fee));
+  };
+
+  const handleEditPatient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget || !editName || !editTreatment || !editFee) return;
+
+    const { error } = await supabase
+      .from('patients')
+      .update({
+        full_name: editName,
+        phone_number: editPhone || null,
+        messenger_link: editMessenger || null,
+        treatment_note: editTreatment,
+        total_fee: parseFloat(editFee),
+      })
+      .eq('id', editTarget.id);
+
+    if (!error) {
+      setEditTarget(null);
+      fetchPatients();
+    } else {
+      alert('Error updating patient: ' + error.message);
+    }
+  };
+
   const handleLogPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPatient || !payAmount) return;
@@ -179,14 +219,14 @@ export default function DentalLedgerApp() {
     if (!receiptRef.current) return;
     const canvas = await html2canvas(receiptRef.current, { scale: 2 });
     const link = document.createElement('a');
-    link.download = `Receipt-${receiptData?.receiptId}.png`;
+    link.download = `Godinez-Receipt-${receiptData?.receiptId}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
 
   const copyReminder = (p: Patient) => {
     const bal = getBalance(p).toLocaleString('en-PH', { minimumFractionDigits: 2 });
-    const msg = `Maayong adlaw ${p.full_name}! Friendly reminder gikan sa Dental Clinic bahin sa imong remaining balance nga ₱${bal} para sa ${p.treatment_note}. Salamat kaayo!`;
+    const msg = `Maayong adlaw ${p.full_name}! Friendly reminder gikan sa Godinez Dental Clinic bahin sa imong remaining balance nga ₱${bal} para sa ${p.treatment_note}. Salamat kaayo!`;
     navigator.clipboard.writeText(msg);
     setCopiedId(p.id);
     setTimeout(() => setCopiedId(null), 2500);
@@ -201,7 +241,7 @@ export default function DentalLedgerApp() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Clinic-Balances-Backup-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `Godinez-Clinic-Balances-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
   };
 
@@ -342,6 +382,14 @@ export default function DentalLedgerApp() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <button
+                          onClick={() => openEditModal(p)}
+                          className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
+                          title="Edit patient details or total fee"
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </button>
+
                         {balance > 0 && (
                           <button
                             onClick={() => copyReminder(p)}
@@ -490,6 +538,83 @@ export default function DentalLedgerApp() {
                 className="px-4 py-2 text-sm font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800"
               >
                 Save Account
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL 1B: Edit Existing Patient */}
+      {editTarget && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleEditPatient} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <h3 className="text-lg font-bold">Edit Patient Details</h3>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Patient Full Name *</label>
+              <input
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Mobile Number</label>
+                <input
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="0917-123-4567"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Messenger Link</label>
+                <input
+                  value={editMessenger}
+                  onChange={(e) => setEditMessenger(e.target.value)}
+                  placeholder="https://m.me"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Treatment / Procedure *</label>
+              <input
+                required
+                value={editTreatment}
+                onChange={(e) => setEditTreatment(e.target.value)}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Total Agreed Fee (₱) *</label>
+              <input
+                required
+                type="number"
+                min="1"
+                step="any"
+                value={editFee}
+                onChange={(e) => setEditFee(e.target.value)}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Updating total fee automatically recalculates remaining balance without altering past receipts.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800"
+              >
+                Save Changes
               </button>
             </div>
           </form>
