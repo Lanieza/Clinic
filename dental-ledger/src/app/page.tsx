@@ -34,10 +34,6 @@ interface Patient {
 }
 
 export default function DentalLedgerApp() {
-  const [showChangePass, setShowChangePass] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [passStatus, setPassStatus] = useState('');
-
   // Auth State
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
@@ -45,6 +41,21 @@ export default function DentalLedgerApp() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+
+  // Forgot Password (Login Screen) State
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [resetSuccess, setResetSuccess] = useState('');
+  const [sendingReset, setSendingReset] = useState(false);
+
+  // Change Password Modal State (Logged-in)
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSuccess, setPasswordSuccess] = useState('');
+  const [updatingPassword, setUpdatingPassword] = useState(false);
 
   // App State
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -116,6 +127,28 @@ export default function DentalLedgerApp() {
     setLoggingIn(false);
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetError('');
+    setResetSuccess('');
+    setSendingReset(true);
+
+    const targetEmail = (resetEmail || loginEmail).trim();
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
+
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
+      redirectTo,
+    });
+
+    if (error) {
+      setResetError(error.message || 'Could not send reset link. Please try again.');
+    } else {
+      setResetSuccess('Password reset link sent! Check your email inbox (and spam folder).');
+    }
+    setSendingReset(false);
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setPatients([]);
@@ -123,23 +156,43 @@ export default function DentalLedgerApp() {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPasswordError('');
+    setPasswordSuccess('');
+
     if (newPassword.length < 6) {
-      setPassStatus('Password must be at least 6 characters.');
+      setPasswordError('Password must be at least 6 characters long.');
       return;
     }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Passwords do not match.');
+      return;
+    }
+
+    setUpdatingPassword(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
+
     if (error) {
-      setPassStatus('Error: ' + error.message);
+      setPasswordError(error.message || 'Failed to update password. Please try again.');
     } else {
-      setPassStatus('Password updated successfully!');
+      setPasswordSuccess('Password updated successfully!');
       setNewPassword('');
+      setConfirmPassword('');
       setTimeout(() => {
-        setShowChangePass(false);
-        setPassStatus('');
+        setShowChangePassword(false);
+        setPasswordSuccess('');
       }, 1500);
     }
+    setUpdatingPassword(false);
   };
 
+  const closeChangePasswordModal = () => {
+    setShowChangePassword(false);
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordError('');
+    setPasswordSuccess('');
+  };
 
   const fetchPatients = async () => {
     setLoading(true);
@@ -338,7 +391,7 @@ export default function DentalLedgerApp() {
   if (!userEmail) {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <form onSubmit={handleLogin} className="bg-white max-w-sm w-full rounded-2xl shadow-xl border border-slate-200 p-7 space-y-5">
+        <div className="bg-white max-w-sm w-full rounded-2xl shadow-xl border border-slate-200 p-7 space-y-5">
           <div className="text-center space-y-1">
             <div className="w-12 h-12 bg-teal-100 text-teal-700 rounded-full flex items-center justify-center mx-auto mb-2">
               <Lock className="w-6 h-6" />
@@ -347,44 +400,109 @@ export default function DentalLedgerApp() {
             <p className="text-xs text-slate-500">Authorized Clinic Staff & Doctor Login Only</p>
           </div>
 
-          {loginError && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-lg">
-              {loginError}
-            </div>
+          {!showForgotPassword ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              {loginError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-lg">
+                  {loginError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Clinic Email</label>
+                <input
+                  type="email"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="godinez@clinic.com"
+                  className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-600">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetEmail(loginEmail);
+                      setResetError('');
+                      setResetSuccess('');
+                      setShowForgotPassword(true);
+                    }}
+                    className="text-xs font-semibold text-teal-700 hover:underline"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+                <input
+                  type="password"
+                  required
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loggingIn}
+                className="w-full py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl shadow transition disabled:opacity-50"
+              >
+                {loggingIn ? 'Signing in...' : 'Access Clinic Ledger'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <p className="text-xs text-slate-600">
+                Enter your clinic email and we&apos;ll send a link to reset your password.
+              </p>
+
+              {resetError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-lg">
+                  {resetError}
+                </div>
+              )}
+
+              {resetSuccess && (
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs p-3 rounded-lg flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  {resetSuccess}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Clinic Email</label>
+                <input
+                  type="email"
+                  required
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  placeholder="godinez@clinic.com"
+                  className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={sendingReset}
+                className="w-full py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl shadow transition disabled:opacity-50"
+              >
+                {sendingReset ? 'Sending link...' : 'Send Reset Link'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowForgotPassword(false)}
+                className="w-full py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800"
+              >
+                Back to Sign In
+              </button>
+            </form>
           )}
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Clinic Email</label>
-            <input
-              type="email"
-              required
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="godinez@gmail.com"
-              className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-black-200"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-black-200"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loggingIn}
-            className="w-full py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl shadow transition disabled:opacity-50"
-          >
-            {loggingIn ? 'Signing in...' : 'Access Clinic Ledger'}
-          </button>
-        </form>
+        </div>
       </div>
     );
   }
@@ -422,21 +540,19 @@ export default function DentalLedgerApp() {
             <Plus className="w-4 h-4" /> New Patient Account
           </button>
           <button
+            onClick={() => setShowChangePassword(true)}
+            className="bg-teal-900/60 hover:bg-teal-900 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
+            title="Change Password"
+          >
+            <KeyRound className="w-4 h-4" /> Change Password
+          </button>
+          <button
             onClick={handleLogout}
             className="bg-teal-900/60 hover:bg-teal-900 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
             title="Sign out"
           >
             <LogOut className="w-4 h-4" /> Sign Out
           </button>
-          {/* Put this button right before the Sign Out button in <header> */}
-          <button
-            onClick={() => setShowChangePass(true)}
-            className="bg-teal-800 hover:bg-teal-900 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
-            title="Change password"
-          >
-            <KeyRound className="w-4 h-4" /> Password
-          </button>
-
         </div>
       </header>
 
@@ -867,7 +983,7 @@ export default function DentalLedgerApp() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Procedure:</span>
-                  <span className="font-medium text-right max-w-45">{receiptData.treatment}</span>
+                  <span className="font-medium text-right max-w-[180px]">{receiptData.treatment}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Method:</span>
@@ -949,49 +1065,77 @@ export default function DentalLedgerApp() {
           </form>
         </div>
       )}
-      {showChangePass && (
+
+      {/* MODAL 5: Change Password */}
+      {showChangePassword && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <form onSubmit={handleChangePassword} className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900">Change Account Password</h3>
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-teal-700" />
+              <h3 className="text-lg font-bold">Change Password</h3>
+            </div>
             <p className="text-xs text-slate-500">
-              Logged in as <strong>{userEmail}</strong>
+              Update the password for <strong>{userEmail}</strong>.
             </p>
-            {passStatus && (
-              <p className={`text-xs font-semibold ${passStatus.includes('Error') || passStatus.includes('least') ? 'text-rose-600' : 'text-emerald-600'}`}>
-                {passStatus}
-              </p>
+
+            {passwordError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-lg">
+                {passwordError}
+              </div>
             )}
+
+            {passwordSuccess && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs p-3 rounded-lg flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                {passwordSuccess}
+              </div>
+            )}
+
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">New Password (min. 6 characters) *</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">New Password *</label>
               <input
                 type="password"
                 required
                 minLength={6}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Enter new password"
-                className="w-full bg-white text-slate-900 border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                placeholder="At least 6 characters"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Confirm New Password *</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+              />
+            </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => { setShowChangePass(false); setPassStatus(''); }}
+                onClick={closeChangePasswordModal}
                 className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800"
+                disabled={updatingPassword}
+                className="px-4 py-2 text-sm font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800 disabled:opacity-50"
               >
-                Update Password
+                {updatingPassword ? 'Updating...' : 'Update Password'}
               </button>
             </div>
           </form>
         </div>
       )}
-
     </div>
   );
 }
