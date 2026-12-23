@@ -6,11 +6,14 @@ import html2canvas from 'html2canvas';
 import {
   Plus, Search, Receipt, Copy, CheckCircle2, AlertCircle,
   Download, Ban, Phone, MessageCircle, ShieldCheck, FileSpreadsheet,
-  Pencil, Trash2, Lock, LogOut
+  Pencil, Trash2, Lock, LogOut, KeyRound
 } from 'lucide-react';
 
 // Set Dr. Godinez's admin email here so only his account sees the Delete button
 const ADMIN_EMAIL = 'laniezalopez16@gmail.com';
+const [showChangePass, setShowChangePass] = useState(false);
+const [newPassword, setNewPassword] = useState('');
+const [passStatus, setPassStatus] = useState('');
 
 interface Payment {
   id: string;
@@ -116,6 +119,26 @@ export default function DentalLedgerApp() {
     await supabase.auth.signOut();
     setPatients([]);
   };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      setPassStatus('Password must be at least 6 characters.');
+      return;
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      setPassStatus('Error: ' + error.message);
+    } else {
+      setPassStatus('Password updated successfully!');
+      setNewPassword('');
+      setTimeout(() => {
+        setShowChangePass(false);
+        setPassStatus('');
+      }, 1500);
+    }
+  };
+
 
   const fetchPatients = async () => {
     setLoading(true);
@@ -404,6 +427,15 @@ export default function DentalLedgerApp() {
           >
             <LogOut className="w-4 h-4" /> Sign Out
           </button>
+          {/* Put this button right before the Sign Out button in <header> */}
+          <button
+            onClick={() => setShowChangePass(true)}
+            className="bg-teal-800 hover:bg-teal-900 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition"
+            title="Change password"
+          >
+            <KeyRound className="w-4 h-4" /> Password
+          </button>
+
         </div>
       </header>
 
@@ -916,6 +948,49 @@ export default function DentalLedgerApp() {
           </form>
         </div>
       )}
+      {showChangePass && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleChangePassword} className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900">Change Account Password</h3>
+            <p className="text-xs text-slate-500">
+              Logged in as <strong>{userEmail}</strong>
+            </p>
+            {passStatus && (
+              <p className={`text-xs font-semibold ${passStatus.includes('Error') || passStatus.includes('least') ? 'text-rose-600' : 'text-emerald-600'}`}>
+                {passStatus}
+              </p>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">New Password (min. 6 characters) *</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+                className="w-full bg-white text-slate-900 border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => { setShowChangePass(false); setPassStatus(''); }}
+                className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800"
+              >
+                Update Password
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
     </div>
   );
 }
