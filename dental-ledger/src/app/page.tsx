@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { supabase } from './src/lib/supabase';
+import { supabase } from '../../src/lib/supabase';
 import html2canvas from 'html2canvas';
 import {
   Plus, Search, Receipt, Copy, CheckCircle2, AlertCircle,
