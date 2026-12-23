@@ -562,7 +562,7 @@ export default function DentalLedgerApp() {
             >
               <div className="text-center border-b border-dashed border-slate-300 pb-3">
                 <p className="text-xs font-bold uppercase tracking-widest text-teal-700">Official Digital Receipt</p>
-                <h4 className="text-lg font-extrabold mt-0.5">DENTAL CLINIC</h4>
+                <h4 className="text-lg font-extrabold mt-0.5">GODINEZ DENTAL CLINIC</h4>
                 <p className="text-[11px] text-slate-500">Ref #{receiptData.receiptId} • {receiptData.date}</p>
               </div>
 
