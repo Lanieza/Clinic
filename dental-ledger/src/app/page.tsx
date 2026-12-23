@@ -11,9 +11,6 @@ import {
 
 // Set Dr. Godinez's admin email here so only his account sees the Delete button
 const ADMIN_EMAIL = 'laniezalopez16@gmail.com';
-const [showChangePass, setShowChangePass] = useState(false);
-const [newPassword, setNewPassword] = useState('');
-const [passStatus, setPassStatus] = useState('');
 
 interface Payment {
   id: string;
@@ -37,6 +34,10 @@ interface Patient {
 }
 
 export default function DentalLedgerApp() {
+  const [showChangePass, setShowChangePass] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [passStatus, setPassStatus] = useState('');
+
   // Auth State
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
@@ -359,7 +360,7 @@ export default function DentalLedgerApp() {
               required
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="godinez@clinic.com"
+              placeholder="godinez@gmail.com"
               className="w-full text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-black-200"
             />
           </div>
