@@ -218,7 +218,7 @@ export default function DentalLedgerApp() {
         <div>
           <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
             <ShieldCheck className="w-6 h-6 text-teal-200" />
-            Clinic Balance & Receipt Ledger
+            Godinez Dental Clinic — Balance & Receipt Ledger
           </h1>
           <p className="text-xs text-teal-100">Tamper-Proof Patient Accounts & Digital Receipts</p>
         </div>
